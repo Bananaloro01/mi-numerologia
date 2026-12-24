@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Numerología y Predicción Pro con IA</title>
+
+    <!-- Incluye Tailwind CSS CDN para un estilo moderno y responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Incluye Showdown para convertir el Markdown de la IA a HTML de manera síncrona -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        #resultadoTexto p, #resultadoTexto h2, #resultadoTexto h3, #resultadoTexto ul, #resultadoTexto li {
+            line-height: 1.6;
+            margin-bottom: 12px;
+        }
+        #resultadoTexto h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #3b82f6;
+            border-bottom: 2px solid #bfdbfe;
+            padding-bottom: 8px;
+            margin-top: 24px;
+        }
+        #resultadoTexto h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1f2937;
+            margin-top: 16px;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="w-full max-w-4xl p-6 bg-white shadow-2xl rounded-xl">
+        <h1 class="text-3xl font-extrabold text-center text-gray-800 mb-6 border-b pb-3">
+            Numerología y Tarot Profesional 🌌
+        </h1>
+
+        <div id="formContainer" class="p-4 border border-gray-200 rounded-lg mb-6 bg-gray-50">
+            <p id="messageArea" class="hidden p-3 mb-4 text-sm font-medium rounded-lg" role="alert"></p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="fecha_nac" class="block text-sm font-medium text-gray-700 mb-1">Fecha de Nacimiento (DD/MM/AAAA):</label>
+                    <input type="text" id="fecha_nac" placeholder="16/02/1984" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                </div>
+
+                <div>
+                    <label for="ano_pred" class="block text-sm font-medium text-gray-700 mb-1">Año de Predicción (AAAA):</label>
+                    <input type="text" id="ano_pred" placeholder="2026" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                </div>
+            </div>
+
+            <button type="button" onclick="calcular()" id="calculateButton" class="w-full mt-6 py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-lg transition duration-300 ease-in-out transform hover:scale-[1.01] flex items-center justify-center">
+                Generar Predicción Profesional
+            </button>
+        </div>
+
+        <div id="loading" class="hidden mt-6 p-4 text-center bg-blue-50 rounded-lg text-blue-700 font-semibold shadow-inner">
+            <span class="spinner"></span>
+            Generando tu análisis profundo (puede tardar unos segundos)...
+        </div>
+
+        <div id="resultado" class="mt-8">
+            <h2 id="resultadoTitle" class="text-2xl font-bold text-gray-800 border-b pb-2 mb-4 hidden">
+                Tu Interpretación Profesional
+            </h2>
+            <div id="resultadoTexto" class="p-6 bg-gray-50 border border-gray-300 rounded-xl shadow-inner min-h-[100px] text-gray-700">
+                <p class="text-center text-gray-500 italic">Ingresa tus datos y haz clic en 'Generar Predicción' para comenzar.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Llama de forma segura a tu función en Netlify (no expone tu API Key)
+        const API_URL = `/.netlify/functions/gemini`;
+
+        const arcanos = {
+            1: "El Mago", 2: "La Sacerdotisa", 3: "La Emperatriz", 4: "El Emperador",
+            5: "El Sumo Sacerdote o El Jerarca", 6: "Los Enamorados o La Indecisión",
+            7: "El Carro o El Triunfo", 8: "La Fuerza", 9: "El Ermitaño o El Eremita",
+            10: "La Rueda de la Fortuna o La Retribución", 11: "La Justicia o La Persuasión",
+            12: "El Colgado o El Apostolado", 13: "La Muerte o La Inmortalidad",
+            14: "La Templanza o La Temperancia", 15: "El Diablo o La Pasión",
+            16: "La Torre o La Fragilidad", 17: "La Estrella o La Esperanza",
+            18: "La Luna o El Crepúsculo", 19: "El Sol o La Inspiración",
+            20: "El Juicio o La Resurrección", 21: "El Mundo o La Transmutación",
+            22: "El Loco o El Regreso", 23: "El Labrador", 24: "La Tejedora",
+            25: "El Argonauta", 26: "El Prodigio", 27: "Lo Inesperado",
+            28: "La Incertidumbre", 29: "La Domesticidad", 30: "Intercambio",
+            31: "Impedimentos", 32: "Magnificencia", 33: "La Alianza",
+            34: "La Innovación", 35: "Desconsuelo", 36: "La Iniciación",
+            37: "Arte y Ciencia", 38: "Duplicidad", 39: "El Testimonio",
+            40: "Presentimiento", 41: "Desasosiego", 42: "Preeminencia",
+            43: "Alucinación", 44: "El Pensamiento", 45: "Regeneración",
+            46: "El Patrimonio", 47: "Conjetura", 48: "Consumación",
+            49: "Versatilidad", 50: "Afinidad", 51: "Asesoramiento",
+            52: "Premeditación", 53: "Resentimiento", 54: "Examen",
+            55: "Contrición", 56: "Peregrinaje", 57: "Rivalidad",
+            58: "Recapacitación", 59: "Revelación", 60: "Evolución",
+            61: "Soledad", 62: "Proscripción", 63: "Comunión",
+            64: "Vehemencia", 65: "Aprendizaje", 66: "Perplejidad",
+            67: "Amistad", 68: "Especulación", 69: "El Azar",
+            70: "Cooperación", 71: "Avaricia", 72: "Purificación",
+            73: "El Amor y el Deseo", 74: "La Ofrenda", 75: "Generosidad",
+            76: "El Dispensador", 77: "Desorientación", 78: "Renacimiento"
+        };
+        
+        const claves_personales = {
+            "01/01": 9, "02/01": 8, "03/01": 2, "04/01": 9, "05/01": 10,
+            "06/01": 2, "07/01": 3, "08/01": 4, "09/01": 5, "10/01": 6,
+            "11/01": 7, "12/01": 8, "13/01": 9, "14/01": 8, "15/01": 9,
+            "16/01": 10, "17/01": 11, "18/01": 3, "19/01": 4, "20/01": 2,
+            "21/01": 3, "22/01": 4, "23/01": 5, "24/01": 13, "25/01": 5,
+            "26/01": 6, "27/01": 4, "28/01": 5, "29/01": 6, "30/01": 7,
+            "31/01": 8, "01/02": 10, "02/02": 8, "03/02": 9, "04/02": 10,
+            "05/02": 2, "06/02": 3, "07/02": 4, "08/02": 5, "09/02": 6,
+            "10/02": 7, "11/02": 8, "12/02": 7, "13/02": 8, "14/02": 9,
+            "15/02": 10, "16/02": 11, "17/02": 3, "18/02": 4, "19/02": 2,
+            "20/02": 3, "21/02": 4, "22/02": 1, "23/02": 4, "24/02": 5,
+            "25/02": 12, "26/02": 4, "27/02": 5, "28/02": 6, "29/02": 7,
+            "01/03": 5, "02/03": 6, "03/03": 7, "04/03": 8, "05/03": 9,
+            "06/03": 10, "07/03": 2, "08/03": 3, "09/03": 4, "10/03": 3,
+            "11/03": 4, "12/03": 5, "13/03": 6, "14/03": 7, "15/03": 8,
+            "16/03": 9, "17/03": 10, "18/03": 11, "19/03": 3, "20/03": 11,
+            "21/03": 9, "22/03": 10, "23/03": 8, "24/03": 9, "25/03": 10,
+            "26/03": 2, "27/03": 3, "28/03": 4, "29/03": 5, "30/03": 5,
+            "31/03": 6, "01/04": 6, "02/04": 7, "03/04": 8, "04/04": 9,
+            "05/04": 10, "06/04": 2, "07/04": 3, "08/04": 2, "09/04": 3,
+            "10/04": 4, "11/04": 5, "12/04": 6, "13/04": 7, "14/04": 8,
+            "15/04": 9, "16/04": 10, "17/04": 11, "18/04": 10, "19/04": 11,
+            "20/04": 9, "21/04": 7, "22/04": 8, "23/04": 9, "24/04": 10,
+            "25/04": 11, "26/04": 3, "27/04": 4, "28/04": 4, "29/04": 5,
+            "30/04": 6, "01/05": 6, "02/05": 7, "03/05": 8, "04/05": 9,
+            "05/05": 10, "06/05": 9, "07/05": 1, "08/05": 2, "09/05": 3,
+            "10/05": 4, "11/05": 5, "12/05": 6, "13/05": 7, "14/05": 8,
+            "15/05": 9, "16/05": 8, "17/05": 9, "18/05": 10, "19/05": 8,
+            "20/05": 6, "21/05": 7, "22/05": 8, "23/05": 9, "24/05": 1,
+            "25/05": 11, "26/05": 11, "27/05": 3, "28/05": 4, "29/05": 5,
+            "30/05": 6, "31/05": 8, "01/06": 7, "02/06": 8, "03/06": 9,
+            "04/06": 8, "05/06": 9, "06/06": 10, "07/06": 2, "08/06": 3,
+            "09/06": 4, "10/06": 5, "11/06": 6, "12/06": 7, "13/06": 8,
+            "14/06": 7, "15/06": 8, "16/06": 9, "17/06": 7, "18/06": 8,
+            "19/06": 6, "20/06": 6, "21/06": 7, "22/06": 7, "23/06": 8,
+            "24/06": 7, "25/06": 8, "26/06": 8, "27/06": 9, "28/06": 9,
+            "29/06": 1, "30/06": 8, "01/07": 11, "02/07": 1, "03/07": 11,
+            "04/07": 3, "05/07": 4, "06/07": 5, "07/07": 6, "08/07": 7,
+            "09/07": 8, "10/07": 9, "11/07": 10, "12/07": 9, "13/07": 10,
+            "14/07": 11, "15/07": 9, "16/07": 10, "17/07": 11, "18/07": 3,
+            "19/07": 4, "20/07": 5, "21/07": 6, "22/07": 6, "23/07": 7,
+            "24/07": 5, "25/07": 6, "26/07": 7, "27/07": 8, "28/07": 8,
+            "29/07": 7, "30/07": 6, "31/07": 5, "01/08": 10, "02/08": 11,
+            "03/08": 3, "04/08": 4, "05/08": 5, "06/08": 6, "07/08": 7,
+            "08/08": 8, "09/08": 9, "10/08": 8, "11/08": 9, "12/08": 10,
+            "13/08": 8, "14/08": 9, "15/08": 10, "16/08": 11, "17/08": 3,
+            "18/08": 4, "19/08": 5, "20/08": 5, "21/08": 6, "22/08": 7,
+            "23/08": 5, "24/08": 6, "25/08": 7, "26/08": 9, "27/08": 8,
+            "28/08": 7, "29/08": 8, "30/08": 5, "31/08": 4, "01/09": 11,
+            "02/09": 3, "03/09": 4, "04/09": 5, "05/09": 6, "06/09": 7,
+            "07/09": 8, "08/09": 7, "09/09": 8, "10/09": 9, "11/09": 7,
+            "12/09": 8, "13/09": 9, "14/09": 10, "15/09": 11, "16/09": 3,
+            "17/09": 4, "18/09": 4, "19/09": 5, "20/09": 6, "21/09": 7,
+            "22/09": 5, "23/09": 6, "24/09": 1, "25/09": 9, "26/09": 8,
+            "27/09": 7, "28/09": 8, "29/09": 11, "30/09": 4, "01/10": 11,
+            "02/10": 3, "03/10": 4, "04/10": 5, "05/10": 6, "06/10": 5,
+            "07/10": 6, "08/10": 7, "09/10": 5, "10/10": 6, "11/10": 7,
+            "12/10": 8, "13/10": 9, "14/10": 10, "15/10": 11, "16/10": 11,
+            "17/10": 3, "18/10": 4, "19/10": 5, "20/10": 6, "21/10": 7,
+            "22/10": 1, "23/10": 9, "24/10": 8, "25/10": 7, "26/10": 6,
+            "27/10": 7, "28/10": 1, "29/10": 4, "30/10": 11, "31/10": 1,
+            "01/11": 3, "02/11": 4, "03/11": 5, "04/11": 4, "05/11": 5,
+            "06/11": 6, "07/11": 4, "08/11": 5, "09/11": 6, "10/11": 7,
+            "11/11": 8, "12/11": 9, "13/11": 10, "14/11": 10, "15/11": 11,
+            "16/11": 3, "17/11": 4, "18/11": 5, "19/11": 6, "20/11": 5,
+            "21/11": 1, "22/11": 9, "23/11": 8, "24/11": 7, "25/11": 6,
+            "26/11": 7, "27/11": 1, "28/11": 4, "29/11": 7, "30/11": 1,
+            "01/12": 3, "02/12": 2, "03/12": 3, "04/12": 4, "05/12": 2,
+            "06/12": 3, "07/12": 4, "08/12": 5, "09/12": 6, "10/12": 7,
+            "11/12": 8, "12/12": 8, "13/12": 9, "14/12": 10, "15/12": 11,
+            "16/12": 3, "17/12": 4, "18/12": 5, "19/12": 4, "20/12": 12,
+            "21/12": 8, "22/12": 7, "23/12": 6, "24/12": 5, "25/12": 6,
+            "26/12": 9, "27/12": 3, "28/12": 6, "29/12": 9, "30/12": 3,
+            "31/12": 4
+        };
+
+        const resultadoTexto = document.getElementById('resultadoTexto');
+        const resultadoTitle = document.getElementById('resultadoTitle');
+        const loadingDiv = document.getElementById('loading');
+        const calculateButton = document.getElementById('calculateButton');
+        const messageArea = document.getElementById('messageArea');
+
+        function showMessage(text, isError = true) {
+            messageArea.textContent = text;
+            messageArea.classList.remove('hidden');
+            if (isError) {
+                messageArea.classList.add('text-red-800', 'bg-red-100');
+                messageArea.classList.remove('text-blue-800', 'bg-blue-100');
+            } else {
+                messageArea.classList.add('text-blue-800', 'bg-blue-100');
+                messageArea.classList.remove('text-red-800', 'bg-red-100');
+            }
+        }
+
+        function hideMessage() {
+            messageArea.classList.add('hidden');
+        }
+
+        function sumarDigitos(numero) {
+            if (typeof numero !== 'string') numero = numero.toString();
+            return numero.split('').reduce((sum, d) => sum + parseInt(d), 0);
+        }
+
+        function reducir_numero(num) {
+            let suma = sumarDigitos(num.toString());
+            if (![11, 22, 33].includes(suma)) {
+                while (suma > 9) {
+                    suma = sumarDigitos(suma.toString());
+                }
+            }
+            return suma;
+        }
+
+        function calcular_ano_personal(fecha_nac, ano_pred) {
+            const [dia, mes] = fecha_nac.split('/');
+            const fecha_cumple = `${dia}${mes}${ano_pred}`;
+            let suma = sumarDigitos(fecha_cumple);
+            if (![11, 22, 33].includes(suma)) {
+                while (suma > 9) {
+                    suma = sumarDigitos(suma.toString());
+                }
+            }
+            return suma;
+        }
+
+        function calcular_digito_edad(fecha_nac, ano_pred) {
+            const ano_nac = parseInt(fecha_nac.split('/')[2]);
+            const edad = ano_pred - ano_nac;
+            let suma = edad + (edad - 1);
+            if ([11, 22, 33].includes(suma)) {
+                return suma;
+            }
+            while (suma > 9) {
+                suma = sumarDigitos(suma.toString());
+                if ([11, 22, 33].includes(suma)) {
+                    return suma;
+                }
+            }
+            return suma;
+        }
+
+        function calcular_armonico(fecha_nac, ano_pred) {
+            const ano_nac = parseInt(fecha_nac.split('/')[2]);
+            const suma_ano_nac = sumarDigitos(ano_nac.toString());
+            const total = suma_ano_nac + ano_pred;
+            let reduccion = Math.floor(total / 100) + (total % 100);
+            while (reduccion > 22) {
+                reduccion = sumarDigitos(reduccion.toString());
+            }
+            return reduccion;
+        }
+
+        function calcular_primera_etapa(fecha_nac, ano_pred) {
+            const ano_nac = parseInt(fecha_nac.split('/')[2]);
+            const diferencia = ano_pred - ano_nac;
+            const total = ano_pred + diferencia;
+            let reduccion = Math.floor(total / 100) + (total % 100);
+            while (reduccion > 78) {
+                reduccion = sumarDigitos(reduccion.toString());
+            }
+            return reduccion;
+        }
+
+        function calcular_segunda_etapa(fecha_nac, ano_pred) {
+            const [dia, mes, ano] = fecha_nac.split('/').map(Number);
+            const dia_red = reducir_numero(dia);
+            const mes_red = reducir_numero(mes);
+            const ano_red = reducir_numero(ano);
+            const fecha_red = dia_red + mes_red + ano_red;
+            const total = ano_pred + fecha_red;
+            let reduccion = Math.floor(total / 100) + (total % 100);
+            if (reduccion > 78) {
+                reduccion = sumarDigitos(reduccion.toString());
+            }
+            return reduccion;
+        }
+
+        function calcular_tercera_etapa(fecha_nac, ano_pred) {
+            const [dia, mes] = fecha_nac.split('/');
+            const dia_mes = `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}`;
+            const clave = claves_personales[dia_mes] || 0;
+            const total = ano_pred + clave;
+            let reduccion = Math.floor(total / 100) + (total % 100);
+            if (reduccion > 78) {
+                reduccion = sumarDigitos(reduccion.toString());
+            }
+            return reduccion;
+        }
+
+        async function fetchWithBackoff(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+
+                    if (response.status === 403 || response.status === 400) {
+                        const errorData = await response.json();
+                        let errorMessage = errorData.error?.message || `Error del servidor: ${response.status} ${response.statusText}.`;
+                        if (errorMessage.includes("API key not valid") || errorMessage.includes("API key is invalid")) {
+                             errorMessage = "Clave de API no válida o ausente. Verifica la variable GEMINI_API_KEY en Netlify.";
+                        } else if (response.status === 403) {
+                             errorMessage = `Acceso denegado (Error 403). Verifica tu API Key en Netlify.`;
+                        }
+                        throw new Error(errorMessage);
+                    }
+                    
+                    if (response.ok) {
+                        return response;
+                    }
+                    
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                } catch (error) {
+                    console.error(`Intento ${i + 1} fallido:`, error.message);
+                    if (i === maxRetries - 1) throw error;
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        async function fetchInterpretation(prompt) {
+            const systemPrompt = `Actúa como un Astrólogo y Numerólogo de renombre mundial. Tu tarea es proporcionar una predicción profesional, profunda y completa combinando la Numerología y el Tarot. Usa un tono inspirador y formal. Formatea la respuesta usando encabezados de Markdown (## para secciones principales, ### para subsecciones) y listas. El contenido debe ser directamente interpretable a HTML. La respuesta debe estar completamente en español.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            const response = await fetchWithBackoff(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                return candidate.content.parts[0].text;
+            } else {
+                console.error("Respuesta inesperada del API:", result);
+                throw new Error("No se pudo obtener una predicción del modelo.");
+            }
+        }
+
+        async function calcular() {
+            hideMessage();
+            const fecha_nac = document.getElementById('fecha_nac').value.trim();
+            const ano_pred = parseInt(document.getElementById('ano_pred').value.trim());
+
+            if (!fecha_nac || isNaN(ano_pred) || !/^\d{2}\/\d{2}\/\d{4}$/.test(fecha_nac)) {
+                showMessage("Por favor, ingresa una fecha de nacimiento válida (DD/MM/AAAA) y un año de predicción válido (AAAA).");
+                return;
+            }
+
+            const [diaStr, mesStr, anoStr] = fecha_nac.split('/');
+            const dia = parseInt(diaStr);
+            const mes = parseInt(mesStr);
+            const ano_nac = parseInt(anoStr);
+
+            if (ano_pred < ano_nac || ano_pred > 2100) {
+                 showMessage("El año de predicción debe ser posterior al año de nacimiento y razonable.");
+                 return;
+            }
+            if (dia < 1 || dia > 31 || mes < 1 || mes > 12) {
+                showMessage("Día o mes inválido.");
+                return;
+            }
+
+            try {
+                const ano_personal = calcular_ano_personal(fecha_nac, ano_pred);
+                const digito_edad = calcular_digito_edad(fecha_nac, ano_pred);
+                const armonico = calcular_armonico(fecha_nac, ano_pred);
+                const primera_etapa = calcular_primera_etapa(fecha_nac, ano_pred);
+                const segunda_etapa = calcular_segunda_etapa(fecha_nac, ano_pred);
+                const tercera_etapa = calcular_tercera_etapa(fecha_nac, ano_pred);
+
+                const prompt = `Realiza una Interpretación General profesional y completa, combinando Numerología y Tarot, para el siguiente perfil numerológico. Actúa como un experto de renombre y ofrece un análisis profundo y estructurado.
+
+Fecha de Nacimiento: ${fecha_nac}
+Año de Predicción: ${ano_pred}
+
+I. ENERGÍAS PRINCIPALES DEL AÑO:
+1. Año Personal (Energía Principal): ${ano_personal}.
+2. Dígito de la Edad (Influencia Kármica): ${digito_edad}.
+3. Arcano Armónico (Guía Espiritual): Arcano ${armonico} - ${arcanos[armonico] || "Arcano Desconocido"}.
+
+II. ETAPAS DEL AÑO (Influencias Trimestrales):
+1. Primera Etapa (Enero - Abril): Arcano ${primera_etapa} - ${arcanos[primera_etapa] || "Arcano Desconocido"}.
+2. Segunda Etapa (Mayo - Agosto): Arcano ${segunda_etapa} - ${arcanos[segunda_etapa] || "Arcano Desconocido"}.
+3. Tercera Etapa (Septiembre - Diciembre): Arcano ${tercera_etapa} - ${arcanos[tercera_etapa] || "Arcano Desconocido"}.
+
+Estructura tu respuesta en tres secciones principales usando encabezados Markdown (##):
+1. Interpretación Central (Combinación de Año Personal, Dígito de la Edad y Arcano Armónico).
+2. Análisis de las Tres Etapas (Desarrollo y progresión).
+3. Conclusiones Finales y Consejos Profesionales.
+`;
+
+                loadingDiv.classList.remove('hidden');
+                calculateButton.disabled = true;
+                resultadoTexto.innerHTML = '';
+                resultadoTitle.classList.add('hidden');
+
+                const predictionText = await fetchInterpretation(prompt);
+
+                const markdownConverter = new showdown.Converter();
+                resultadoTexto.innerHTML = markdownConverter.makeHtml(predictionText);
+                resultadoTitle.classList.remove('hidden');
+                
+                showMessage("¡Predicción generada con éxito!", false);
+
+            } catch (error) {
+                showMessage(`Error al generar la predicción: ${error.message}`, true);
+            } finally {
+                loadingDiv.classList.add('hidden');
+                calculateButton.disabled = false;
+            }
+        }
+
+        window.onload = () => {
+             document.getElementById('fecha_nac').value = '16/02/1984';
+             document.getElementById('ano_pred').value = '2026';
+        };
+    </script>
+</body>
+</html>
