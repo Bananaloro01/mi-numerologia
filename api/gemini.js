@@ -10,7 +10,7 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: { message: 'Falta configurar GEMINI_API_KEY en Vercel.' } });
     }
 
-    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`;
 
     try {
         const response = await fetch(API_URL, {
